@@ -510,10 +510,18 @@ func (t *KnowledgeSearchTool) concurrentSearchByTargets(
 
 				// Separate full-KB targets (combinable) from specific-knowledge targets
 				var fullKBIDs []string
+				var combinedTagIDs []string
+				tagIDSet := make(map[string]bool)
 				var knowledgeTargets []*types.SearchTarget
 				for _, st := range targets {
 					if st.Type == types.SearchTargetTypeKnowledgeBase {
 						fullKBIDs = append(fullKBIDs, st.KnowledgeBaseID)
+						for _, tid := range st.TagIDs {
+							if tid != "" && !tagIDSet[tid] {
+								combinedTagIDs = append(combinedTagIDs, tid)
+								tagIDSet[tid] = true
+							}
+						}
 					} else {
 						knowledgeTargets = append(knowledgeTargets, st)
 					}
@@ -530,6 +538,7 @@ func (t *KnowledgeSearchTool) concurrentSearchByTargets(
 							QueryText:        q,
 							QueryEmbedding:   queryEmbedding,
 							KnowledgeBaseIDs: fullKBIDs,
+							TagIDs:           combinedTagIDs,
 							MatchCount:       topK,
 							VectorThreshold:  vectorThreshold,
 							KeywordThreshold: keywordThreshold,
@@ -562,6 +571,7 @@ func (t *KnowledgeSearchTool) concurrentSearchByTargets(
 						searchParams := types.SearchParams{
 							QueryText:        q,
 							QueryEmbedding:   queryEmbedding,
+							TagIDs:           st.TagIDs,
 							MatchCount:       topK,
 							VectorThreshold:  vectorThreshold,
 							KeywordThreshold: keywordThreshold,

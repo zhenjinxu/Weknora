@@ -66,6 +66,7 @@ func convertMentionedItems(items []MentionedItemRequest) types.MentionedItems {
 			Name:   item.Name,
 			Type:   item.Type,
 			KBType: item.KBType,
+			KBID:   item.KBID,
 		}
 	}
 	return result

@@ -1840,6 +1840,7 @@ export default {
     saveSuccess: 'Успешно сохранено',
     saveFailed: 'Ошибка сохранения',
     file: 'Файл',
+    tags: 'Теги',
     knowledgeBase: 'База знаний',
     noResult: 'Нет результатов',
     remove: 'Удалить',

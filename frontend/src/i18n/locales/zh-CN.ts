@@ -1827,6 +1827,7 @@ export default {
     saveSuccess: "保存成功",
     saveFailed: "保存失败",
     file: "文件",
+    tags: "标签",
     knowledgeBase: "知识库",
     noResult: "无结果",
     remove: "移除",

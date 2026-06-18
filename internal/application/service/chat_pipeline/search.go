@@ -384,10 +384,18 @@ func (p *PluginSearch) searchByTargets(
 			// Separate full-KB targets (can be combined into one retrieval)
 			// from specific-knowledge targets (need per-target direct loading).
 			var fullKBIDs []string
+			var combinedTagIDs []string
+			tagIDSet := make(map[string]bool)
 			var knowledgeTargets []*types.SearchTarget
 			for _, t := range targets {
 				if t.Type == types.SearchTargetTypeKnowledgeBase {
 					fullKBIDs = append(fullKBIDs, t.KnowledgeBaseID)
+					for _, tid := range t.TagIDs {
+						if tid != "" && !tagIDSet[tid] {
+							combinedTagIDs = append(combinedTagIDs, tid)
+							tagIDSet[tid] = true
+						}
+					}
 				} else {
 					knowledgeTargets = append(knowledgeTargets, t)
 				}
@@ -412,6 +420,7 @@ func (p *PluginSearch) searchByTargets(
 						QueryText:             queryText,
 						QueryEmbedding:        queryEmbedding,
 						KnowledgeBaseIDs:      fullKBIDs,
+						TagIDs:                combinedTagIDs,
 						VectorThreshold:       chatManage.VectorThreshold,
 						KeywordThreshold:      chatManage.KeywordThreshold,
 						MatchCount:            chatManage.EmbeddingTopK,
@@ -499,6 +508,7 @@ func (p *PluginSearch) searchSingleTarget(
 	params := types.SearchParams{
 		QueryText:             queryText,
 		QueryEmbedding:        queryEmbedding,
+		TagIDs:                t.TagIDs,
 		VectorThreshold:       chatManage.VectorThreshold,
 		KeywordThreshold:      chatManage.KeywordThreshold,
 		MatchCount:            chatManage.EmbeddingTopK,

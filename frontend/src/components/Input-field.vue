@@ -7,7 +7,7 @@ import { MessagePlugin } from "tdesign-vue-next";
 import { useSettingsStore } from '@/stores/settings';
 import { useUIStore } from '@/stores/ui';
 import { useMenuStore } from '@/stores/menu';
-import { listKnowledgeBases, searchKnowledge, batchQueryKnowledge } from '@/api/knowledge-base';
+import { listKnowledgeBases, searchKnowledge, batchQueryKnowledge, listKnowledgeTags } from '@/api/knowledge-base';
 import { stopSession } from '@/api/chat';
 import { useOrganizationStore } from '@/stores/organization';
 import KnowledgeBaseSelector from './KnowledgeBaseSelector.vue';
@@ -357,9 +357,11 @@ const isModelLockedByAgent = computed(() => {
 // Mention related state
 const showMention = ref(false);
 const mentionQuery = ref("");
-const mentionItems = ref<Array<{ id: string; name: string; type: 'kb' | 'file'; kbType?: 'document' | 'faq'; count?: number; kbName?: string; orgName?: string; kbId?: string }>>([]);
+const mentionItems = ref<Array<{ id: string; name: string; type: 'kb' | 'file' | 'tag'; kbType?: 'document' | 'faq'; count?: number; kbName?: string; orgName?: string; kbId?: string; color?: string }>>([]);
 /** 文件 ID -> 知识库 ID（用于批量查询时传 kb_id，支持共享知识库下的文档） */
 const fileIdToKbId = ref<Record<string, string>>({});
+/** 用户通过 @ 选择的标签（仅在当前会话中生效，不持久化到 settings） */
+const selectedTags = ref<Array<{ id: string; name: string; color?: string; kbId?: string; kbName?: string }>>([]);
 const mentionActiveIndex = ref(0);
 const mentionStyle = ref<Record<string, string>>({});
 const textareaRef = ref<any>(null); // Ref to t-textarea component
@@ -493,13 +495,22 @@ const allSelectedItems = computed(() => {
   const agentConfiguredKbs = allKbs.filter(kb => kb.isAgentConfigured);
   const userSelectedKbs = allKbs.filter(kb => !kb.isAgentConfigured);
 
-  return [...agentConfiguredKbs, ...userSelectedKbs, ...files];
+  // 用户通过 @ 选择的标签
+  const tags = selectedTags.value.map(t => ({
+    ...t,
+    type: 'tag' as const,
+    isAgentConfigured: false,
+  }));
+
+  return [...agentConfiguredKbs, ...userSelectedKbs, ...tags, ...files];
 });
 
 // 移除选中项（智能体配置的项也可以移除）
-const removeSelectedItem = (item: { id: string; type: 'kb' | 'file'; isAgentConfigured?: boolean }) => {
+const removeSelectedItem = (item: { id: string; type: 'kb' | 'file' | 'tag'; isAgentConfigured?: boolean }) => {
   if (item.type === 'kb') {
     settingsStore.removeKnowledgeBase(item.id);
+  } else if (item.type === 'tag') {
+    selectedTags.value = selectedTags.value.filter(t => t.id !== item.id);
   } else {
     settingsStore.removeFile(item.id);
   }
@@ -1164,13 +1175,51 @@ const loadMentionItems = async (q: string, resetIndex = true, append = false) =>
     mentionHasMore.value = false;
   }
 
+  // Load tags from accessible KBs (only on fresh load, not pagination)
+  let tagItems: any[] = [];
+  if (!append) {
+    try {
+      const tagQuery = q.trim().toLowerCase();
+      const kbIdsForTags = kbItems.map(kb => kb.id).filter(Boolean);
+      // Limit tag loading to first 10 KBs to avoid excessive API calls
+      const limitedKbIds = kbIdsForTags.slice(0, 10);
+      const tagPromises = limitedKbIds.map(async (kbId: string) => {
+        try {
+          const kb = kbItems.find(k => k.id === kbId);
+          const res: any = await listKnowledgeTags(kbId, { page: 1, page_size: 50 });
+          const tags = res?.data || res?.list || [];
+          return tags.map((t: any) => ({
+            id: t.id,
+            name: t.name,
+            type: 'tag' as const,
+            color: t.color || undefined,
+            kbName: kb?.name || '',
+            kbId: kbId,
+          }));
+        } catch {
+          return [];
+        }
+      });
+      const tagResults = await Promise.all(tagPromises);
+      tagItems = tagResults.flat();
+      // Filter by query if present
+      if (tagQuery) {
+        tagItems = tagItems.filter((t: any) =>
+          t.name.toLowerCase().includes(tagQuery)
+        );
+      }
+    } catch (e) {
+      console.error('[Mention] Failed to load tags:', e);
+    }
+  }
+
   if (append) {
     // Append file items to existing list
     mentionItems.value = [...mentionItems.value, ...fileItems];
   } else {
-    mentionItems.value = [...kbItems, ...fileItems];
+    mentionItems.value = [...kbItems, ...tagItems, ...fileItems];
   }
-  console.log('[Mention] Total items:', mentionItems.value.length, { kbItems: kbItems.length, fileItems: fileItems.length });
+  console.log('[Mention] Total items:', mentionItems.value.length, { kbItems: kbItems.length, tagItems: tagItems.length, fileItems: fileItems.length });
 
   // Only reset index if query changed or explicitly requested
   if (resetIndex || q !== lastMentionQuery) {
@@ -1388,6 +1437,17 @@ const onMentionSelect = (item: any) => {
     // Add to local cache immediately
     if (!fileList.value.find(f => f.id === item.id)) {
       fileList.value.push({ id: item.id, name: item.name });
+    }
+  } else if (item.type === 'tag') {
+    // Tags are stored locally (not persisted to settings)
+    if (!selectedTags.value.find(t => t.id === item.id)) {
+      selectedTags.value.push({
+        id: item.id,
+        name: item.name,
+        color: item.color,
+        kbId: item.kbId,
+        kbName: item.kbName
+      });
     }
   }
 
@@ -1624,12 +1684,13 @@ const createSession = async (val: string) => {
     showAgentNotReadyMessage(actualAgent, notReadyReasons);
     return;
   }
-  // 获取@提及的知识库和文件信息
+  // 获取@提及的知识库、标签和文件信息
   const mentionedItems = allSelectedItems.value.map(item => ({
     id: item.id,
     name: item.name,
     type: item.type,
-    kb_type: item.type === 'kb' ? (item.kbType || 'document') : undefined
+    kb_type: item.type === 'kb' ? (item.kbType || 'document') : undefined,
+    kb_id: item.type === 'tag' ? item.kbId : undefined
   }));
   const imageFiles = uploadedImages.value.map(img => img.file);
   const attachmentFiles = uploadedAttachments.value;
@@ -2123,15 +2184,16 @@ defineExpose({
       <AttachmentUpload ref="attachmentUploadRef" :max-files="5" :max-size="20"
         @update:files="uploadedAttachments = $event" />
 
-      <!-- 选中的知识库和文件标签（显示在输入框内顶部） -->
+      <!-- 选中的知识库、标签和文件标签（显示在输入框内顶部） -->
       <div v-if="allSelectedItems.length > 0" class="selected-tags-inline">
-        <span v-for="item in allSelectedItems" :key="item.id" class="mention-chip" :class="[
-          item.type === 'kb' ? (item.kbType === 'faq' ? 'mention-chip--faq' : 'mention-chip--kb') : 'mention-chip--file',
+        <span v-for="item in allSelectedItems" :key="item.type + '-' + item.id" class="mention-chip" :class="[
+          item.type === 'kb' ? (item.kbType === 'faq' ? 'mention-chip--faq' : 'mention-chip--kb') : item.type === 'tag' ? 'mention-chip--tag' : 'mention-chip--file',
           { 'mention-chip--agent': item.isAgentConfigured }
         ]">
           <span class="mention-chip__icon-wrap" :class="{ 'has-org': item.org_name }">
             <span class="mention-chip__icon">
               <t-icon v-if="item.type === 'kb'" :name="item.kbType === 'faq' ? 'chat-bubble-help' : 'folder'" />
+              <span v-else-if="item.type === 'tag'" class="tag-chip-dot" :style="{ background: item.color || '#07c05f' }"></span>
               <t-icon v-else name="file" />
             </span>
             <span v-if="item.org_name" class="mention-chip__org-badge">
@@ -2554,6 +2616,32 @@ const getImgSrc = (url: string) => {
 .mention-chip--file:hover {
   background: var(--td-bg-color-component, #e5e7eb);
   border-color: var(--td-component-stroke, #d1d5db);
+}
+
+/* 标签：柔绿色 + 彩色圆点 */
+.mention-chip--tag {
+  background: rgba(7, 192, 95, 0.08);
+  border-color: rgba(7, 192, 95, 0.25);
+  color: var(--td-text-color-primary, #1f2937);
+}
+
+.mention-chip--tag .mention-chip__icon-wrap {
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mention-chip--tag:hover {
+  background: rgba(7, 192, 95, 0.15);
+  border-color: rgba(7, 192, 95, 0.4);
+}
+
+.tag-chip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
 }
 
 /* 智能体预配置：虚线边框区分 */

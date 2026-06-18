@@ -782,6 +782,31 @@ services:
     profiles:
       - full
 
+  ollama:
+    image: ollama/ollama:latest
+    container_name: WeKnora-ollama
+    ports:
+      - "${OLLAMA_PORT:-11434}:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:11434/api/tags"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - WeKnora-network
+    restart: unless-stopped
+    # 如果需要 GPU 加速，取消下面的注释
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+
 networks:
   WeKnora-network:
     driver: bridge
@@ -797,6 +822,7 @@ volumes:
   weaviate_data:
   doris_fe_meta:
   doris_fe_log:
+  ollama_data:
   doris_be_storage:
   doris_be_log:
   langfuse_clickhouse_data:

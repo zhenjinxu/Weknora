@@ -73,7 +73,30 @@
         </template>
       </t-popup>
     </div>
-    
+
+    <!-- Tags Group -->
+    <div v-if="tagItems.length > 0" class="mention-group">
+      <div class="mention-group-header">{{ $t('common.tags') }}</div>
+      <div
+        v-for="(item, index) in tagItems"
+        :key="'tag-' + item.id"
+        class="mention-item"
+        :class="{ active: (kbItems.length + index) === activeIndex }"
+        @click="$emit('select', item)"
+        @mouseenter="$emit('update:activeIndex', kbItems.length + index)"
+      >
+        <div class="icon-wrap">
+          <div class="icon tag-icon">
+            <span class="tag-dot" :style="{ background: item.color || '#07c05f' }"></span>
+          </div>
+        </div>
+        <div class="item-main">
+          <span class="name">{{ item.name }}</span>
+          <span v-if="item.kbName" class="kb-name">{{ item.kbName }}</span>
+        </div>
+      </div>
+    </div>
+
     <!-- Files Group -->
     <div v-if="fileItems.length > 0" class="mention-group">
       <div class="mention-group-header">{{ $t('common.file') }}</div>
@@ -91,9 +114,9 @@
       >
         <div
           class="mention-item"
-          :class="{ active: (kbItems.length + index) === activeIndex }"
+          :class="{ active: (kbItems.length + tagItems.length + index) === activeIndex }"
           @click="$emit('select', item)"
-          @mouseenter="$emit('update:activeIndex', kbItems.length + index)"
+          @mouseenter="$emit('update:activeIndex', kbItems.length + tagItems.length + index)"
         >
           <div class="icon-wrap">
             <div class="icon file-icon">
@@ -166,7 +189,7 @@ type DetailState = { loading: boolean; error?: string; data?: any };
 const props = defineProps<{
   visible: boolean;
   style: any;
-  items: Array<{ id: string; name: string; type: 'kb' | 'file'; kbType?: 'document' | 'faq'; count?: number; kbName?: string; orgName?: string; kbId?: string }>;
+  items: Array<{ id: string; name: string; type: 'kb' | 'file' | 'tag'; kbType?: 'document' | 'faq'; count?: number; kbName?: string; orgName?: string; kbId?: string; color?: string }>;
   activeIndex: number;
   hasMore?: boolean;
   loading?: boolean;
@@ -196,6 +219,7 @@ const agentIdForDetail = computed(() => {
 });
 
 const kbItems = computed(() => props.items.filter(item => item.type === 'kb'));
+const tagItems = computed(() => props.items.filter(item => item.type === 'tag'));
 const fileItems = computed(() => props.items.filter(item => item.type === 'file'));
 
 async function fetchKbDetail(item: { id: string }) {
@@ -393,9 +417,23 @@ const scrollToItem = (index: number) => {
 /* 知识库 / 文件 - 无背景，与整体一致 */
 .kb-icon,
 .faq-icon,
-.file-icon {
+.file-icon,
+.tag-icon {
   background: transparent;
   color: var(--td-text-color-secondary, #666);
+}
+
+.tag-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tag-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
 }
 
 .mention-item.active .icon {

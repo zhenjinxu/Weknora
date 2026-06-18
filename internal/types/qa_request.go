@@ -11,6 +11,7 @@ type QARequest struct {
 	CustomAgent        *CustomAgent // Optional custom agent for config override
 	KnowledgeBaseIDs   []string     // Knowledge base IDs to search (from request + @mentions)
 	KnowledgeIDs       []string     // Specific knowledge (file) IDs to search
+	TagIDs             []string     // Tag IDs for filtering retrieval scope (from @tag mentions)
 	ImageURLs          []string     // Image URLs for multimodal input
 	ImageDescription   string       // VLM-generated image description (fallback for non-vision models)
 	UserMessageID      string       // Created user message ID

@@ -1972,6 +1972,7 @@ export default {
     saveSuccess: 'Saved successfully',
     saveFailed: 'Save failed',
     file: 'File',
+    tags: 'Tags',
     knowledgeBase: 'Knowledge Base',
     noResult: 'No results',
     remove: 'Remove',

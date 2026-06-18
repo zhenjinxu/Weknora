@@ -31,6 +31,7 @@ type qaRequestContext struct {
 	assistantMessage  *types.Message
 	knowledgeBaseIDs  []string
 	knowledgeIDs      []string
+	tagIDs            []string
 	summaryModelID    string
 	webSearchEnabled  bool
 	enableMemory      bool // Whether memory feature is enabled
@@ -59,6 +60,7 @@ func (rc *qaRequestContext) buildQARequest() *types.QARequest {
 		CustomAgent:        rc.customAgent,
 		KnowledgeBaseIDs:   rc.knowledgeBaseIDs,
 		KnowledgeIDs:       rc.knowledgeIDs,
+		TagIDs:             rc.tagIDs,
 		ImageURLs:          imageURLs,
 		ImageDescription:   imageDescription,
 		UserMessageID:      rc.userMessageID,
@@ -120,8 +122,8 @@ func (h *Handler) parseQARequest(c *gin.Context, logPrefix string) (*qaRequestCo
 	// Get custom agent if agent_id is provided. Backend resolves shared agent from share relation (no client-provided tenant).
 	customAgent, effectiveTenantID := h.resolveAgent(ctx, c, request.AgentID)
 
-	// Merge @mentioned items into knowledge_base_ids and knowledge_ids
-	kbIDs, knowledgeIDs := mergeKnowledgeTargets(request.KnowledgeBaseIDs, request.KnowledgeIds, request.MentionedItems)
+	// Merge @mentioned items into knowledge_base_ids, knowledge_ids, and tag_ids
+	kbIDs, knowledgeIDs, tagIDs := mergeKnowledgeTargets(request.KnowledgeBaseIDs, request.KnowledgeIds, request.MentionedItems)
 
 	// The built-in wiki fixer is invoked from a KB page, not from a tenant's
 	// regular agent picker. When the KB is shared, run it in the source tenant
@@ -141,8 +143,8 @@ func (h *Handler) parseQARequest(c *gin.Context, logPrefix string) (*qaRequestCo
 	}
 
 	// Log merge results for debugging
-	logger.Infof(ctx, "[%s] @mention merge: request.KnowledgeBaseIDs=%v, request.MentionedItems=%d, merged kbIDs=%v, merged knowledgeIDs=%v",
-		logPrefix, request.KnowledgeBaseIDs, len(request.MentionedItems), kbIDs, knowledgeIDs)
+	logger.Infof(ctx, "[%s] @mention merge: request.KnowledgeBaseIDs=%v, request.MentionedItems=%d, merged kbIDs=%v, merged knowledgeIDs=%v, merged tagIDs=%v",
+		logPrefix, request.KnowledgeBaseIDs, len(request.MentionedItems), kbIDs, knowledgeIDs, tagIDs)
 
 	// Process inline base64 images: decode and save to storage.
 	// VLM analysis for RAG paths is deferred to the pipeline rewrite step.
@@ -259,6 +261,7 @@ func (h *Handler) parseQARequest(c *gin.Context, logPrefix string) (*qaRequestCo
 		},
 		knowledgeBaseIDs:  secutils.SanitizeForLogArray(kbIDs),
 		knowledgeIDs:      secutils.SanitizeForLogArray(knowledgeIDs),
+		tagIDs:            secutils.SanitizeForLogArray(tagIDs),
 		summaryModelID:    secutils.SanitizeForLog(request.SummaryModelID),
 		webSearchEnabled:  request.WebSearchEnabled,
 		enableMemory:      enableMemory,
@@ -345,7 +348,8 @@ func (h *Handler) resolveAgent(ctx context.Context, c *gin.Context, agentID stri
 }
 
 // mergeKnowledgeTargets merges request KB/knowledge IDs with @mentioned items into deduplicated slices.
-func mergeKnowledgeTargets(requestKBIDs []string, requestKnowledgeIDs []string, mentionedItems []MentionedItemRequest) (kbIDs []string, knowledgeIDs []string) {
+// Returns kbIDs, knowledgeIDs, and tagIDs (from @tag mentions).
+func mergeKnowledgeTargets(requestKBIDs []string, requestKnowledgeIDs []string, mentionedItems []MentionedItemRequest) (kbIDs []string, knowledgeIDs []string, tagIDs []string) {
 	kbIDSet := make(map[string]bool)
 	kbIDs = make([]string, 0, len(requestKBIDs)+len(mentionedItems))
 	for _, id := range requestKBIDs {
@@ -364,6 +368,9 @@ func mergeKnowledgeTargets(requestKBIDs []string, requestKnowledgeIDs []string, 
 		}
 	}
 
+	tagIDSet := make(map[string]bool)
+	tagIDs = make([]string, 0, len(mentionedItems))
+
 	for _, item := range mentionedItems {
 		if item.ID == "" {
 			continue
@@ -379,9 +386,19 @@ func mergeKnowledgeTargets(requestKBIDs []string, requestKnowledgeIDs []string, 
 				knowledgeIDs = append(knowledgeIDs, item.ID)
 				knowledgeIDSet[item.ID] = true
 			}
+		case "tag":
+			if !tagIDSet[item.ID] {
+				tagIDs = append(tagIDs, item.ID)
+				tagIDSet[item.ID] = true
+			}
+			// Ensure the parent KB is in the retrieval scope
+			if item.KBID != "" && !kbIDSet[item.KBID] {
+				kbIDs = append(kbIDs, item.KBID)
+				kbIDSet[item.KBID] = true
+			}
 		}
 	}
-	return kbIDs, knowledgeIDs
+	return kbIDs, knowledgeIDs, tagIDs
 }
 
 // sseStreamContext holds the context for SSE streaming

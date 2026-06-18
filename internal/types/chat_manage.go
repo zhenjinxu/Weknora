@@ -13,6 +13,7 @@ type PipelineRequest struct {
 	// Knowledge base retrieval parameters
 	KnowledgeBaseIDs []string      `json:"knowledge_base_ids"`
 	KnowledgeIDs     []string      `json:"knowledge_ids,omitempty"`
+	TagIDs           []string      `json:"tag_ids,omitempty"`
 	SearchTargets    SearchTargets `json:"-"`
 	VectorThreshold  float64       `json:"vector_threshold"`
 	KeywordThreshold float64       `json:"keyword_threshold"`
@@ -160,15 +161,21 @@ func (c *ChatManage) Clone() *ChatManage {
 	knowledgeIDs := make([]string, len(c.KnowledgeIDs))
 	copy(knowledgeIDs, c.KnowledgeIDs)
 
+	tagIDs := make([]string, len(c.TagIDs))
+	copy(tagIDs, c.TagIDs)
+
 	searchTargets := make(SearchTargets, len(c.SearchTargets))
 	for i, t := range c.SearchTargets {
 		if t != nil {
 			kidsCopy := make([]string, len(t.KnowledgeIDs))
 			copy(kidsCopy, t.KnowledgeIDs)
+			tagIDsCopy := make([]string, len(t.TagIDs))
+			copy(tagIDsCopy, t.TagIDs)
 			searchTargets[i] = &SearchTarget{
 				Type:            t.Type,
 				KnowledgeBaseID: t.KnowledgeBaseID,
 				KnowledgeIDs:    kidsCopy,
+				TagIDs:          tagIDsCopy,
 			}
 		}
 	}
@@ -192,6 +199,7 @@ func (c *ChatManage) Clone() *ChatManage {
 			MaxRounds:                c.MaxRounds,
 			KnowledgeBaseIDs:         knowledgeBaseIDs,
 			KnowledgeIDs:             knowledgeIDs,
+			TagIDs:                   tagIDs,
 			SearchTargets:            searchTargets,
 			VectorThreshold:          c.VectorThreshold,
 			KeywordThreshold:         c.KeywordThreshold,

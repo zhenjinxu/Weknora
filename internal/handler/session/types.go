@@ -23,8 +23,9 @@ type GenerateTitleRequest struct {
 type MentionedItemRequest struct {
 	ID     string `json:"id"`
 	Name   string `json:"name"`
-	Type   string `json:"type"`    // "kb" for knowledge base, "file" for file
+	Type   string `json:"type"`    // "kb" for knowledge base, "file" for file, "tag" for knowledge tag
 	KBType string `json:"kb_type"` // "document" or "faq" (only for kb type)
+	KBID   string `json:"kb_id"`   // parent KB ID (for tag type)
 }
 
 // ImageAttachment represents an image in a chat request.

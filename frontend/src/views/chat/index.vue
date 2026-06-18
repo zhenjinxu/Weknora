@@ -614,6 +614,8 @@ const sendMsg = async (value, modelId = '', mentionedItems = [], imageFiles = []
         kbIdSet.add(item.id);
       } else if (item.type === 'file' && !fileIdSet.has(item.id)) {
         fileIdSet.add(item.id);
+      } else if (item.type === 'tag' && item.kb_id && !kbIdSet.has(item.kb_id)) {
+        kbIdSet.add(item.kb_id);
       }
     }
     const kbIds = [...kbIdSet];

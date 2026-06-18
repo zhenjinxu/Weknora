@@ -22,12 +22,13 @@ type History struct {
 	KnowledgeReferences References // Knowledge references used in the answer
 }
 
-// MentionedItem represents a mentioned knowledge base or file
+// MentionedItem represents a mentioned knowledge base, file, or tag
 type MentionedItem struct {
 	ID     string `json:"id"`
 	Name   string `json:"name"`
-	Type   string `json:"type"`    // "kb" for knowledge base, "file" for file
+	Type   string `json:"type"`    // "kb" for knowledge base, "file" for file, "tag" for knowledge tag
 	KBType string `json:"kb_type"` // "document" or "faq" (only for kb type)
+	KBID   string `json:"kb_id"`   // parent KB ID (for tag type)
 }
 
 // MessageImage represents an image attached to a chat message

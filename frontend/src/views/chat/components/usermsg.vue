@@ -1,17 +1,18 @@
 <template>
     <div class="user_msg_container" ref="containerRef" :class="{ 'is-embedded': embeddedMode }">
-        <!-- 显示@的知识库和文件 -->
+        <!-- 显示@的知识库、标签和文件 -->
         <div v-if="mentioned_items && mentioned_items.length > 0" class="mentioned_items">
-            <span 
-                v-for="item in mentioned_items" 
-                :key="item.id" 
+            <span
+                v-for="item in mentioned_items"
+                :key="item.type + '-' + item.id"
                 class="mentioned_tag"
                 :class="[
-                  item.type === 'kb' ? (item.kb_type === 'faq' ? 'faq-tag' : 'kb-tag') : 'file-tag'
+                  item.type === 'kb' ? (item.kb_type === 'faq' ? 'faq-tag' : 'kb-tag') : item.type === 'tag' ? 'tag-label-tag' : 'file-tag'
                 ]"
             >
                 <span class="tag_icon">
                     <t-icon v-if="item.type === 'kb'" :name="item.kb_type === 'faq' ? 'chat-bubble-help' : 'folder'" />
+                    <span v-else-if="item.type === 'tag'" class="tag-dot-small" :style="{ background: item.color || '#07c05f' }"></span>
                     <t-icon v-else name="file" />
                 </span>
                 <span class="tag_name">{{ item.name }}</span>
@@ -204,6 +205,24 @@ const closePreImg = () => {
         .tag_icon {
             color: var(--td-text-color-secondary);
         }
+    }
+
+    &.tag-label-tag {
+        background: rgba(7, 192, 95, 0.08);
+        border-color: rgba(7, 192, 95, 0.25);
+
+        .tag_icon {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+    }
+
+    .tag-dot-small {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        flex-shrink: 0;
     }
 
     .tag_icon {

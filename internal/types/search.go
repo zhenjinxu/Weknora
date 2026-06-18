@@ -28,6 +28,9 @@ type SearchTarget struct {
 	// KnowledgeIDs is the list of specific knowledge IDs to search within the knowledge base
 	// Only used when Type is SearchTargetTypeKnowledge
 	KnowledgeIDs []string `json:"knowledge_ids,omitempty"`
+	// TagIDs filters retrieval to chunks matching these tags
+	// Empty means no tag filtering; populated from @tag mentions
+	TagIDs []string `json:"tag_ids,omitempty"`
 }
 
 // SearchTargets is a list of search targets, pre-computed at request entry point

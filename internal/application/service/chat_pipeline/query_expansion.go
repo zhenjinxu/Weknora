@@ -54,6 +54,7 @@ func (p *PluginSearch) runQueryExpansion(ctx context.Context, chatManage *types.
 				defer func() { <-sem }()
 				paramsExp := types.SearchParams{
 					QueryText:             q,
+					TagIDs:                t.TagIDs,
 					VectorThreshold:       chatManage.VectorThreshold,
 					KeywordThreshold:      expKwTh,
 					MatchCount:            expTopK,

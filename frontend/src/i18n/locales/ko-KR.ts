@@ -1821,6 +1821,7 @@ export default {
     saveSuccess: "저장 성공",
     saveFailed: "저장 실패",
     file: "파일",
+    tags: "태그",
     knowledgeBase: "지식베이스",
     noResult: "결과 없음",
     remove: "제거",
